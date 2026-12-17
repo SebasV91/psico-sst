@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="styles.css">
   <style>
     .admin-container {
-      max-width: 800px;
+      max-width: 850px;
       margin: 3rem auto;
       background: white;
       padding: 2.5rem;
@@ -23,13 +23,8 @@
       flex-wrap: wrap;
       gap: 15px;
     }
-    .admin-title h2 {
-      color: var(--verde-profundo);
-    }
-    .admin-title p {
-      color: #64748B;
-      font-size: 0.95rem;
-    }
+    .admin-title h2 { color: var(--verde-profundo); }
+    .admin-title p { color: #64748B; font-size: 0.95rem; }
     .stats-box {
       background: var(--crema);
       padding: 1.5rem;
@@ -38,16 +33,11 @@
       display: flex;
       justify-content: space-around;
       text-align: center;
+      flex-wrap: wrap;
+      gap: 15px;
     }
-    .stat-number {
-      font-size: 1.8rem;
-      font-weight: bold;
-      color: var(--verde-cuidado);
-    }
-    .stat-label {
-      font-size: 0.9rem;
-      color: #4A5568;
-    }
+    .stat-number { font-size: 1.8rem; font-weight: bold; color: var(--verde-cuidado); }
+    .stat-label { font-size: 0.9rem; color: #4A5568; }
     .btn-action {
       background-color: var(--verde-cuidado);
       color: white;
@@ -58,19 +48,9 @@
       cursor: pointer;
       font-weight: bold;
       transition: 0.3s;
-      text-decoration: none;
-      display: inline-block;
+      margin: 5px;
     }
-    .btn-action:hover {
-      background-color: var(--verde-profundo);
-    }
-    .btn-danger {
-      background-color: #E53E3E;
-      margin-left: 10px;
-    }
-    .btn-danger:hover {
-      background-color: #C53030;
-    }
+    .btn-action:hover { background-color: var(--verde-profundo); }
     .back-link {
       display: inline-block;
       margin-top: 1.5rem;
@@ -78,14 +58,17 @@
       text-decoration: none;
       font-weight: 500;
     }
-    .back-link:hover {
-      text-decoration: underline;
+    .back-link:hover { text-decoration: underline; }
+    #estadoConexion {
+      text-align: center;
+      font-size: 0.9rem;
+      margin-bottom: 1rem;
+      color: #4A5568;
     }
   </style>
 </head>
 <body>
 
-  <!-- Encabezado del Panel -->
   <header class="navbar">
     <div class="brand">
       <div class="shield-icon">Ψ</div>
@@ -95,15 +78,15 @@
 
   <main class="container">
     <div class="admin-container">
-      
       <div class="admin-header">
         <div class="admin-title">
-          <h2>Panel de Gestión y Reportes</h2>
-          <p>Métricas y descarga de datos del formulario de riesgo psicosocial.</p>
+          <h2>Panel de Gestión y Reportes (En la Nube)</h2>
+          <p>Datos consolidados desde todos los dispositivos en tiempo real.</p>
         </div>
       </div>
 
-      <!-- Resumen Estadístico Local -->
+      <p id="estadoConexion">Cargando datos desde Supabase...</p>
+
       <div class="stats-box">
         <div>
           <div id="totalEncuestas" class="stat-number">0</div>
@@ -115,75 +98,85 @@
         </div>
       </div>
 
-      <!-- Alerta Normativa -->
       <div class="legal-banner" style="margin-bottom: 2rem;">
-        <h3>Nota de Privacidad y Validación</h3>
-        <p>Por normatividad de protección de datos (Ley 1581 de 2012), los registros se almacenan temporalmente en el navegador actual. Asegúrate de descargar el reporte consolidado antes de limpiar los datos del equipo.</p>
+        <h3>Regla de Privacidad (Ley 1581 de 2012)</h3>
+        <p>Las respuestas son 100% anónimas. Para proteger la identidad del equipo, se recomienda analizar y compartir reportes únicamente cuando existan 5 o más evaluaciones acumuladas.</p>
       </div>
 
-      <!-- Botones de Acción -->
       <div style="text-align: center;">
+        <button onclick="cargarDatosDesdeSupabase()" class="btn-action" style="background-color: var(--verde-profundo);">🔄 Actualizar Datos</button>
         <button onclick="descargarReporteExcel()" class="btn-action">📥 Descargar Reporte en Excel (CSV)</button>
-        <button onclick="limpiarRegistros()" class="btn-action btn-danger">🗑️ Borrar Datos Locales</button>
       </div>
 
       <div style="text-align: center; margin-top: 2rem;">
         <a href="index.html" class="back-link">← Volver al inicio de la aplicación</a>
       </div>
-
     </div>
   </main>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
-    // Cargar estadísticas al abrir el panel de control
+    const SUPABASE_URL = 'TU_SUPABASE_URL';
+    const SUPABASE_ANON_KEY = 'TU_SUPABASE_ANON_KEY';
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let respuestasCache = [];
+
     document.addEventListener('DOMContentLoaded', () => {
-      actualizarEstadisticas();
+      cargarDatosDesdeSupabase();
     });
 
-    function obtenerDatos() {
-      return JSON.parse(localStorage.getItem('psico_sst_responses')) || [];
-    }
-
-    function actualizarEstadisticas() {
-      const data = obtenerDatos();
+    async function cargarDatosDesdeSupabase() {
+      const estado = document.getElementById('estadoConexion');
       const totalElem = document.getElementById('totalEncuestas');
       const promedioElem = document.getElementById('promedioGlobal');
 
-      totalElem.innerText = data.length;
+      estado.innerText = 'Consultando Supabase...';
 
-      if (data.length > 0) {
-        let sumaPromedios = 0;
-        data.forEach(item => {
-          sumaPromedios += parseFloat(item.averageScore || 0);
-        });
-        const globalAvg = (sumaPromedios / data.length).toFixed(2);
-        promedioElem.innerText = globalAvg + " / 4.0";
-      } else {
-        promedioElem.innerText = "0.0 / 4.0";
-      }
-    }
+      const { data, error } = await db
+        .from('evaluaciones_psicosociales')
+        .select('*')
+        .order('created_at', { ascending: false });
 
-    // Función para generar y descargar el reporte en CSV (Compatible con Excel)
-    function descargarReporteExcel() {
-      const storedResponses = obtenerDatos();
-      
-      if (storedResponses.length === 0) {
-        alert('No hay respuestas registradas todavía para exportar.');
+      if (error) {
+        console.error('Error:', error);
+        estado.innerText = 'Error al conectar con Supabase. Revisa tus credenciales o políticas RLS.';
+        estado.style.color = '#C2442B';
         return;
       }
 
-      let csvContent = "data:text/csv;charset=utf-8,Fecha_Hora,";
+      respuestasCache = data || [];
+      totalElem.innerText = respuestasCache.length;
+      estado.innerText = `Conectado correctamente • Última actualización: ${new Date().toLocaleTimeString()}`;
+      estado.style.color = '#0F766E';
+
+      if (respuestasCache.length > 0) {
+        const suma = respuestasCache.reduce((acc, item) => acc + parseFloat(item.promedio || 0), 0);
+        promedioElem.innerText = (suma / respuestasCache.length).toFixed(2) + ' / 4.0';
+      } else {
+        promedioElem.innerText = '0.0 / 4.0';
+      }
+    }
+
+    function descargarReporteExcel() {
+      if (respuestasCache.length === 0) {
+        alert('No hay respuestas registradas todavía en Supabase para exportar.');
+        return;
+      }
+
+      let csvContent = "data:text/csv;charset=utf-8,\uFEFFFecha_Hora,";
       for (let i = 1; i <= 15; i++) {
         csvContent += `P${i},`;
       }
       csvContent += "Puntaje_Total,Promedio\r\n";
 
-      storedResponses.forEach(item => {
-        let row = `"${item.timestamp}",`;
+      respuestasCache.forEach(item => {
+        const fecha = new Date(item.created_at).toLocaleString('es-CO');
+        let row = `"${fecha}",`;
         for (let i = 1; i <= 15; i++) {
-          row += `"${item.answers['p' + i] || 'N/A'} (${item.scores['p' + i] || 0})",`;
+          row += `"${item['p' + i + '_texto']} (${item['p' + i + '_puntaje']})",`;
         }
-        row += `${item.totalScore},${item.averageScore}\r\n`;
+        row += `${item.puntaje_total},${item.promedio}\r\n`;
         csvContent += row;
       });
 
@@ -194,15 +187,6 @@
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-    }
-
-    // Función para vaciar los registros locales si se requiere reiniciar la medición
-    function limpiarRegistros() {
-      if (confirm('¿Estás seguro de borrar todos los registros almacenados en este navegador? Esta acción no se puede deshacer.')) {
-        localStorage.removeItem('psico_sst_responses');
-        actualizarEstadisticas();
-        alert('Registros eliminados correctamente.');
-      }
     }
   </script>
 </body>
