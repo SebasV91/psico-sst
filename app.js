@@ -1,31 +1,18 @@
-// Función robusta para alternar entre los módulos de la aplicación
+// Configuración de Supabase
+const SUPABASE_URL = 'TU_SUPABASE_URL';
+const SUPABASE_ANON_KEY = 'TU_SUPABASE_ANON_KEY';
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// Función para alternar entre los módulos
 function switchTab(tabId, event) {
-  if (event) {
-    event.preventDefault();
-  }
+  if (event) event.preventDefault();
 
-  // Ocultar todas las secciones de contenido
-  const tabs = document.querySelectorAll('.tab-content');
-  tabs.forEach(tab => {
-    tab.classList.remove('active');
-  });
+  document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
 
-  // Remover la clase active de todos los botones de navegación
-  const buttons = document.querySelectorAll('.nav-btn');
-  buttons.forEach(btn => {
-    btn.classList.remove('active');
-  });
-
-  // Mostrar el módulo seleccionado
   const targetTab = document.getElementById(tabId);
-  if (targetTab) {
-    targetTab.classList.add('active');
-  }
-
-  // Marcar el botón actual como activo de manera visual
-  if (event && event.currentTarget) {
-    event.currentTarget.classList.add('active');
-  }
+  if (targetTab) targetTab.classList.add('active');
+  if (event && event.currentTarget) event.currentTarget.classList.add('active');
 }
 
 // Lógica del Visor de Imágenes (Zoom Modal)
@@ -34,32 +21,20 @@ document.addEventListener('DOMContentLoaded', () => {
   const modalImg = document.getElementById('modalImg');
   const closeBtn = document.querySelector('.modal-close');
 
-  // Seleccionar todas las imágenes con zoom
-  const zoomImages = document.querySelectorAll('.zoomable-img');
-
-  zoomImages.forEach(img => {
+  document.querySelectorAll('.zoomable-img').forEach(img => {
     img.addEventListener('click', function() {
       modal.style.display = 'block';
       modalImg.src = this.src;
     });
   });
 
-  // Cerrar modal al hacer clic en la X
-  if (closeBtn) {
-    closeBtn.addEventListener('click', () => {
-      modal.style.display = 'none';
-    });
-  }
-
-  // Cerrar modal al hacer clic fuera de la imagen
+  if (closeBtn) closeBtn.addEventListener('click', () => modal.style.display = 'none');
   window.addEventListener('click', (e) => {
-    if (e.target === modal) {
-      modal.style.display = 'none';
-    }
+    if (e.target === modal) modal.style.display = 'none';
   });
 });
 
-// Escala de puntuación Likert (1 al 4) para las mediciones grupales
+// Escala de puntuación Likert (1 al 4)
 const scaleScores = {
   "Siempre": 4,
   "Casi siempre": 3,
@@ -67,38 +42,52 @@ const scaleScores = {
   "Nunca": 1
 };
 
-// Procesamiento y envío de la encuesta anónima
+// Envío de la encuesta anónima directamente a Supabase
 const psicoForm = document.getElementById('psicoForm');
 if (psicoForm) {
-  psicoForm.addEventListener('submit', function(e) {
+  psicoForm.addEventListener('submit', async function(e) {
     e.preventDefault();
 
-    const formData = new FormData(this);
-    const payload = {
-      timestamp: new Date().toISOString(),
-      answers: {},
-      scores: {},
-      totalScore: 0
-    };
+    const submitBtn = this.querySelector('.btn-submit');
+    const feedback = document.getElementById('surveyFeedback');
+    submitBtn.disabled = true;
+    submitBtn.innerText = 'Enviando de forma segura...';
 
+    const formData = new FormData(this);
+    const registro = {};
     let sum = 0;
     let count = 0;
 
-    formData.forEach((value, key) => {
-      payload.answers[key] = value;
+    for (let i = 1; i <= 15; i++) {
+      const value = formData.get('p' + i);
       const score = scaleScores[value] || 0;
-      payload.scores[key] = score;
+      registro[`p${i}_texto`] = value;
+      registro[`p${i}_puntaje`] = score;
       sum += score;
       count++;
-    });
+    }
 
-    payload.totalScore = sum;
-    payload.averageScore = (sum / count).toFixed(2);
+    registro.puntaje_total = sum;
+    registro.promedio = Number((sum / count).toFixed(2));
 
-    // Registro del objeto anónimo listo para integrarse con Supabase
-    console.log('Payload anónimo capturado:', payload);
+    // Insertar en Supabase
+    const { error } = await db
+      .from('evaluaciones_psicosociales')
+      .insert([registro]);
 
-    const feedback = document.getElementById('surveyFeedback');
+    submitBtn.disabled = false;
+    submitBtn.innerText = 'Enviar Respuestas Anónimas';
+
+    if (error) {
+      console.error('Error al guardar en Supabase:', error);
+      if (feedback) {
+        feedback.style.color = '#C2442B';
+        feedback.style.marginTop = '20px';
+        feedback.innerText = 'Hubo un error al guardar tus respuestas. Por favor intenta nuevamente.';
+      }
+      return;
+    }
+
     if (feedback) {
       feedback.style.color = '#0F766E';
       feedback.style.marginTop = '20px';
