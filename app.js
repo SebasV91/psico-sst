@@ -1,6 +1,6 @@
 // Configuración de Supabase
-const SUPABASE_URL = 'TU_SUPABASE_URL';
-const SUPABASE_ANON_KEY = 'TU_SUPABASE_ANON_KEY';
+const SUPABASE_URL = 'https://tumoqpruputgbjeitzsp.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_4rBcf7c5f3eM0KFLegBDyQ_s_3DJ8ZE';
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // Función para alternar entre los módulos
